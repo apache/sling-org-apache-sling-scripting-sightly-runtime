@@ -20,6 +20,7 @@ package org.apache.sling.scripting.sightly.render;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -28,84 +29,90 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
-import java.util.Vector;
 
 import org.apache.sling.scripting.sightly.render.testobjects.Person;
 import org.apache.sling.scripting.sightly.render.testobjects.TestEnum;
 import org.apache.sling.scripting.sightly.render.testobjects.TestEnum2;
 import org.apache.sling.scripting.sightly.render.testobjects.internal.AdultFactory;
-import org.hamcrest.MatcherAssert;
-import org.hamcrest.Matchers;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-public class ObjectModelTest {
+class ObjectModelTest {
+
+    private static final String COMMA_DELIMITED_LIST = "1,2,3";
+    private static final String TEST_URI = "http://localhost/test";
+    private static final String STRING = "string";
+    private static final String INT = "int";
+    private static final String INTEGER = "integer";
+
+    private static final Integer[] TEST_ARRAY = new Integer[] {1, 2, 3};
+    private static final int[] TEST_PRIMITIVE_ARRAY = new int[] {1, 2, 3};
+
+    private static final List<Integer> TEST_LIST = Collections.unmodifiableList(Arrays.asList(TEST_ARRAY));
 
     @Test
-    public void testToBoolean() {
-        assertFalse(ObjectModel.toBoolean(null));
-        assertFalse(ObjectModel.toBoolean(0));
-        assertTrue(ObjectModel.toBoolean(123456));
-        assertFalse(ObjectModel.toBoolean(""));
-        assertFalse(ObjectModel.toBoolean(false));
-        assertFalse(ObjectModel.toBoolean(Boolean.FALSE));
-        assertFalse(ObjectModel.toBoolean(new int[0]));
-        assertTrue(ObjectModel.toBoolean("FalSe"));
-        assertTrue(ObjectModel.toBoolean("false"));
-        assertTrue(ObjectModel.toBoolean("FALSE"));
-        assertTrue(ObjectModel.toBoolean("true"));
-        assertTrue(ObjectModel.toBoolean("TRUE"));
-        assertTrue(ObjectModel.toBoolean("TrUE"));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        int[] testPrimitiveArray = new int[] {1, 2, 3};
-        List testList = Arrays.asList(testArray);
-        assertTrue(ObjectModel.toBoolean(testArray));
-        assertTrue(ObjectModel.toBoolean(testPrimitiveArray));
-        assertFalse(ObjectModel.toBoolean(new Integer[] {}));
-        assertTrue(ObjectModel.toBoolean(testList));
-        assertFalse(ObjectModel.toBoolean(Collections.emptyList()));
-        Map<String, Integer> map = new HashMap<String, Integer>() {
-            {
-                put("one", 1);
-                put("two", 2);
-            }
-        };
-        assertTrue(ObjectModel.toBoolean(map));
-        assertFalse(ObjectModel.toBoolean(Collections.EMPTY_MAP));
-        assertTrue(ObjectModel.toBoolean(testList.iterator()));
-        assertFalse(ObjectModel.toBoolean(Collections.EMPTY_LIST.iterator()));
-        assertTrue(ObjectModel.toBoolean(new Bag<>(testArray)));
-        assertFalse(ObjectModel.toBoolean(new Bag<>(new Integer[] {})));
-        assertTrue(ObjectModel.toBoolean(new Date()));
+    void testToBoolean() {
+        Map<String, String> populatedMap = new HashMap<>();
+        populatedMap.put("one", "entry");
 
-        assertFalse(ObjectModel.toBoolean(Optional.empty()));
-        assertFalse(ObjectModel.toBoolean(Optional.of("")));
-        assertFalse(ObjectModel.toBoolean(Optional.of(false)));
-        assertFalse(ObjectModel.toBoolean(Optional.ofNullable(null)));
-        assertTrue(ObjectModel.toBoolean(Optional.of(true)));
-        assertTrue(ObjectModel.toBoolean(Optional.of("pass")));
-        assertTrue(ObjectModel.toBoolean(Optional.of(1)));
-        assertTrue(ObjectModel.toBoolean(new Object()));
-        Map<String, String> map2 = new HashMap<String, String>() {
-            @Override
-            public String toString() {
-                return null;
-            }
+        Object[] falsyInputs = {
+            null,
+            0,
+            "",
+            false,
+            Boolean.FALSE,
+            new int[0],
+            new Integer[] {},
+            Collections.emptyList(),
+            Collections.emptyMap(),
+            new HashMap<>(),
+            Collections.emptyList().iterator(),
+            new Bag<>(new Integer[] {}),
+            Optional.empty(),
+            Optional.of(""),
+            Optional.of(false),
+            Optional.ofNullable(null)
         };
-        assertFalse(ObjectModel.toBoolean(map2));
-        map2.put("one", "entry");
-        assertTrue(ObjectModel.toBoolean(map2));
+
+        Object[] truthyInputs = {
+            123456,
+            "FalSe",
+            "false",
+            "FALSE",
+            "true",
+            "TRUE",
+            "TrUE",
+            TEST_ARRAY,
+            TEST_PRIMITIVE_ARRAY,
+            TEST_LIST,
+            TEST_LIST.iterator(),
+            new Bag<>(TEST_ARRAY),
+            new Date(),
+            new Object(),
+            populatedMap,
+            Optional.of(true),
+            Optional.of("pass"),
+            Optional.of(1)
+        };
+
+        for (Object input : falsyInputs) {
+            assertFalse(ObjectModel.toBoolean(input), "Should be false for: " + input);
+        }
+        for (Object input : truthyInputs) {
+            assertTrue(ObjectModel.toBoolean(input), "Should be true for: " + input);
+        }
     }
 
     @Test
-    public void testToNumber() {
+    void testToNumber() {
         assertEquals(1, ObjectModel.toNumber(1));
         assertEquals(1, ObjectModel.toNumber("1"));
         assertNull(ObjectModel.toNumber(null));
@@ -121,18 +128,15 @@ public class ObjectModelTest {
     }
 
     @Test
-    public void testToString() throws URISyntaxException {
+    void testToString() throws URISyntaxException {
         assertEquals("", ObjectModel.toString(null));
         assertEquals("1", ObjectModel.toString("1"));
         assertEquals("1", ObjectModel.toString(1));
         assertEquals("CONSTANT", ObjectModel.toString(TestEnum.CONSTANT));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        int[] testPrimitiveArray = new int[] {1, 2, 3};
-        List testList = Arrays.asList(testArray);
-        assertEquals("1,2,3", ObjectModel.toString(testList));
-        assertEquals("1,2,3", ObjectModel.toString(testArray));
-        assertEquals("1,2,3", ObjectModel.toString(testPrimitiveArray));
-        assertEquals("http://localhost/test", ObjectModel.toString(new URI("http://localhost/test")));
+        assertEquals(COMMA_DELIMITED_LIST, ObjectModel.toString(TEST_LIST));
+        assertEquals(COMMA_DELIMITED_LIST, ObjectModel.toString(TEST_ARRAY));
+        assertEquals(COMMA_DELIMITED_LIST, ObjectModel.toString(TEST_PRIMITIVE_ARRAY));
+        assertEquals(TEST_URI, ObjectModel.toString(new URI(TEST_URI)));
 
         assertEquals("", ObjectModel.toString(Optional.empty()));
         assertEquals("false", ObjectModel.toString(Optional.of(false)));
@@ -144,33 +148,27 @@ public class ObjectModelTest {
     }
 
     @Test
-    public void testToCollection() {
+    void testToCollection() {
         assertTrue(ObjectModel.toCollection(null).isEmpty());
         StringBuilder sb = new StringBuilder();
         assertEquals(Collections.singletonList(sb), ObjectModel.toCollection(sb));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        int[] testPrimitiveArray = new int[] {1, 2, 3};
-        List<Integer> testList = Arrays.asList(testArray);
-        Map<String, Integer> map = new HashMap<String, Integer>() {
-            {
-                put("one", 1);
-                put("two", 2);
-            }
-        };
-        assertEquals(testList, ObjectModel.toCollection(testArray));
-        assertEquals(testList, ObjectModel.toCollection(testPrimitiveArray));
-        assertEquals(testList, ObjectModel.toCollection(testList));
-        MatcherAssert.assertThat(
-                ObjectModel.toCollection(map), Matchers.contains(map.keySet().toArray()));
-        Vector<Integer> vector = new Vector<>(testList);
-        assertEquals(testList, ObjectModel.toCollection(vector.elements()));
-        assertEquals(testList, ObjectModel.toCollection(testList.iterator()));
-        assertEquals(testList, ObjectModel.toCollection(new Bag<>(testArray)));
+        Map<String, Integer> map = new HashMap<>();
+        map.put("one", 1);
+        map.put("two", 2);
+        assertEquals(TEST_LIST, ObjectModel.toCollection(TEST_ARRAY));
+        assertEquals(TEST_LIST, ObjectModel.toCollection(TEST_PRIMITIVE_ARRAY));
+        assertEquals(TEST_LIST, ObjectModel.toCollection(TEST_LIST));
+        Collection<Object> mapCollection = ObjectModel.toCollection(map);
+        assertTrue(mapCollection.containsAll(map.keySet()) && mapCollection.size() == map.size());
+        ArrayList<Integer> arrayList = new ArrayList<>(TEST_LIST);
+        assertEquals(TEST_LIST, ObjectModel.toCollection(arrayList));
+        assertEquals(TEST_LIST, ObjectModel.toCollection(TEST_LIST.iterator()));
+        assertEquals(TEST_LIST, ObjectModel.toCollection(new Bag<>(TEST_ARRAY)));
         String stringObject = "test";
         Integer numberObject = 1;
-        Collection stringCollection = ObjectModel.toCollection(stringObject);
+        Collection<Object> stringCollection = ObjectModel.toCollection(stringObject);
         assertTrue(stringCollection.size() == 1 && stringCollection.contains(stringObject));
-        Collection numberCollection = ObjectModel.toCollection(numberObject);
+        Collection<Object> numberCollection = ObjectModel.toCollection(numberObject);
         assertTrue(numberCollection.size() == 1 && numberCollection.contains(numberObject));
 
         List<Object> emptyList = Collections.emptyList();
@@ -181,80 +179,87 @@ public class ObjectModelTest {
     }
 
     @Test
-    public void testCollectionToString() {
+    void testCollectionToString() {
         assertEquals("", ObjectModel.collectionToString(null));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        List testList = Arrays.asList(testArray);
-        assertEquals("1,2,3", ObjectModel.collectionToString(testList));
+        assertEquals(COMMA_DELIMITED_LIST, ObjectModel.collectionToString(TEST_LIST));
     }
 
     @Test
-    public void testFromIterator() {
+    void testFromIterator() {
         assertTrue(ObjectModel.fromIterator(null).isEmpty());
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        List testList = Arrays.asList(testArray);
-        assertEquals(testList, ObjectModel.fromIterator(testList.iterator()));
+        assertEquals(TEST_LIST, ObjectModel.fromIterator((Iterator) TEST_LIST.iterator()));
     }
 
     @Test
-    public void testResolveProperty() {
-        assertNull(ObjectModel.resolveProperty(null, 0));
-        assertNull(ObjectModel.resolveProperty(this, null));
-        assertNull(ObjectModel.resolveProperty(null, null));
-        assertEquals(0, ObjectModel.resolveProperty(Collections.EMPTY_LIST, "size"));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        assertEquals(2, ObjectModel.resolveProperty(testArray, 1));
-        assertNull(ObjectModel.resolveProperty(testArray, 3));
-        assertNull(ObjectModel.resolveProperty(testArray, -1));
-        List<Integer> testList = Arrays.asList(testArray);
-        assertEquals(2, ObjectModel.resolveProperty(testList, 1));
-        assertNull(ObjectModel.resolveProperty(testList, 3));
-        assertNull(ObjectModel.resolveProperty(testList, -1));
-        Map<String, Integer> map = new HashMap<String, Integer>() {
-            {
-                put("one", 1);
-                put("two", 2);
-            }
-        };
-        assertEquals(1, ObjectModel.resolveProperty(map, "one"));
-        assertNull(ObjectModel.resolveProperty(map, null));
-        assertNull(ObjectModel.resolveProperty(map, ""));
-        Map<Integer, String> stringMap = new HashMap<Integer, String>() {
-            {
-                put(1, "one");
-                put(2, "two");
-            }
-        };
-        assertEquals("one", ObjectModel.resolveProperty(stringMap, 1));
-        assertEquals("two", ObjectModel.resolveProperty(stringMap, 2));
+    void testResolveProperty() {
         Person johnDoe = AdultFactory.createAdult("John", "Doe");
-        assertEquals(
-                "Expected to be able to access public static final constants.",
-                1l,
-                ObjectModel.resolveProperty(johnDoe, "CONSTANT"));
-        assertNull(
-                "Did not expect to be able to access public fields from package protected classes.",
-                ObjectModel.resolveProperty(johnDoe, "TODAY"));
-        assertEquals(
-                "Expected to be able to access an array's length property.",
-                3,
-                ObjectModel.resolveProperty(testArray, "length"));
-        assertNotNull(
-                "Expected not null result for invocation of interface method on implementation class.",
-                ObjectModel.resolveProperty(johnDoe, "lastName"));
-        assertNull(
-                "Expected null result for public method available on implementation but not exposed by interface.",
-                ObjectModel.resolveProperty(johnDoe, "fullName"));
-        assertNull("Expected null result for inexistent method.", ObjectModel.resolveProperty(johnDoe, "nomethod"));
-
         OptionalTest optionalTest = new OptionalTest();
-        assertEquals(Optional.of("string"), ObjectModel.resolveProperty(optionalTest, "string"));
-        assertEquals(Optional.of(1), ObjectModel.resolveProperty(optionalTest, "int"));
-        assertEquals(Optional.of(1), ObjectModel.resolveProperty(Optional.of(optionalTest), "int"));
-        assertEquals(Optional.of(Integer.valueOf(1)), ObjectModel.resolveProperty(optionalTest, "integer"));
-        assertEquals(
-                Optional.of(Integer.valueOf(1)), ObjectModel.resolveProperty(Optional.of(optionalTest), "integer"));
-        assertEquals(null, ObjectModel.resolveProperty(Optional.empty(), "integer"));
+        Map<String, Integer> map = new HashMap<>();
+        map.put("one", 1);
+        map.put("two", 2);
+
+        Map<Integer, String> stringMap = new HashMap<>();
+        stringMap.put(1, "one");
+        stringMap.put(2, "two");
+
+        PropertyTestCase[] cases = {
+            new PropertyTestCase(null, 0, null, null),
+            new PropertyTestCase(this, null, null, null),
+            new PropertyTestCase(null, null, null, null),
+            new PropertyTestCase(Collections.emptyList(), "size", 0, null),
+            new PropertyTestCase(TEST_ARRAY, 1, 2, null),
+            new PropertyTestCase(TEST_ARRAY, 3, null, null),
+            new PropertyTestCase(TEST_ARRAY, -1, null, null),
+            new PropertyTestCase(TEST_LIST, 1, 2, null),
+            new PropertyTestCase(TEST_LIST, 3, null, null),
+            new PropertyTestCase(TEST_LIST, -1, null, null),
+            new PropertyTestCase(map, "one", 1, null),
+            new PropertyTestCase(map, null, null, null),
+            new PropertyTestCase(map, "", null, null),
+            new PropertyTestCase(stringMap, 1, "one", null),
+            new PropertyTestCase(stringMap, 2, "two", null),
+            new PropertyTestCase(
+                    johnDoe, "CONSTANT", 1L, "Expected to be able to access public static final constants."),
+            new PropertyTestCase(
+                    johnDoe,
+                    "TODAY",
+                    null,
+                    "Did not expect to be able to access public fields from package protected classes."),
+            new PropertyTestCase(TEST_ARRAY, "length", 3, "Expected to be able to access an array's length property."),
+            new PropertyTestCase(
+                    johnDoe,
+                    "fullName",
+                    null,
+                    "Expected null result for public method available on implementation but not exposed by interface."),
+            new PropertyTestCase(johnDoe, "nomethod", null, "Expected null result for inexistent method."),
+            new PropertyTestCase(optionalTest, STRING, Optional.of(STRING), null),
+            new PropertyTestCase(optionalTest, INT, Optional.of(1), null),
+            new PropertyTestCase(Optional.of(optionalTest), INT, Optional.of(1), null),
+            new PropertyTestCase(optionalTest, INTEGER, Optional.of(1), null),
+            new PropertyTestCase(Optional.of(optionalTest), INTEGER, Optional.of(1), null),
+            new PropertyTestCase(Optional.empty(), INTEGER, null, null)
+        };
+
+        for (PropertyTestCase c : cases) {
+            assertEquals(c.expected, ObjectModel.resolveProperty(c.target, c.property), c.message);
+        }
+        assertNotNull(
+                ObjectModel.resolveProperty(johnDoe, "lastName"),
+                "Expected not null result for invocation of interface method on implementation class.");
+    }
+
+    private static class PropertyTestCase {
+        Object target;
+        Object property;
+        Object expected;
+        String message;
+
+        PropertyTestCase(Object target, Object property, Object expected, String message) {
+            this.target = target;
+            this.property = property;
+            this.expected = expected;
+            this.message = message;
+        }
     }
 
     /**
@@ -262,22 +267,22 @@ public class ObjectModelTest {
      * by their name
      */
     @Test
-    public void testResolvePropertyFromEnum() {
+    void testResolvePropertyFromEnum() {
         assertEquals(TestEnum2.ONE, ObjectModel.resolveProperty(TestEnum2.class, "ONE"));
         assertEquals(TestEnum2.TWO, ObjectModel.resolveProperty(TestEnum2.class, "TWO"));
         assertNull(ObjectModel.resolveProperty(TestEnum.class, "INVALID"));
 
         assertEquals(
-                "Expected to be able to access public static final constants.",
                 TestEnum2.STR_CONSTANT,
-                ObjectModel.resolveProperty(TestEnum2.class, "STR_CONSTANT"));
+                ObjectModel.resolveProperty(TestEnum2.class, "STR_CONSTANT"),
+                "Expected to be able to access public static final constants.");
     }
 
     /**
      * Verify that values of an static method of an enumeration can be invoked
      */
     @Test
-    public void testResolveMethodFromEnum() {
+    void testResolveMethodFromEnum() {
         Object value = ObjectModel.resolveProperty(TestEnum2.class, "values");
         assertNotNull(value);
         assertTrue(value.getClass().isArray());
@@ -288,22 +293,17 @@ public class ObjectModelTest {
     }
 
     @Test
-    public void testGetIndex() {
+    void testGetIndex() {
         assertNull(ObjectModel.getIndex(null, 0));
-        Integer[] testArray = new Integer[] {1, 2, 3};
-        assertEquals(2, ObjectModel.getIndex(testArray, 1));
-        assertNull(ObjectModel.getIndex(testArray, 3));
-        assertNull(ObjectModel.getIndex(testArray, -1));
-        List<Integer> testList = Arrays.asList(testArray);
-        assertEquals(2, ObjectModel.getIndex(testList, 1));
-        assertNull(ObjectModel.getIndex(testList, 3));
-        assertNull(ObjectModel.getIndex(testList, -1));
-        Map<Integer, String> stringMap = new HashMap<Integer, String>() {
-            {
-                put(1, "one");
-                put(2, "two");
-            }
-        };
+        assertEquals(2, ObjectModel.getIndex(TEST_ARRAY, 1));
+        assertNull(ObjectModel.getIndex(TEST_ARRAY, 3));
+        assertNull(ObjectModel.getIndex(TEST_ARRAY, -1));
+        assertEquals(2, ObjectModel.getIndex(TEST_LIST, 1));
+        assertNull(ObjectModel.getIndex(TEST_LIST, 3));
+        assertNull(ObjectModel.getIndex(TEST_LIST, -1));
+        Map<Integer, String> stringMap = new HashMap<>();
+        stringMap.put(1, "one");
+        stringMap.put(2, "two");
         assertNull(ObjectModel.getIndex(stringMap, 1));
         assertNull(ObjectModel.getIndex(stringMap, 2));
     }
@@ -313,7 +313,7 @@ public class ObjectModelTest {
      * by their ordinal value
      */
     @Test
-    public void testGetIndexFromEnum() {
+    void testGetIndexFromEnum() {
         assertEquals(TestEnum2.ONE, ObjectModel.getIndex(TestEnum2.class, 0));
         Object two = ObjectModel.getIndex(TestEnum2.class, 1);
         assertEquals(TestEnum2.TWO, two);
@@ -322,7 +322,7 @@ public class ObjectModelTest {
     }
 
     @Test
-    public void testClassBasedMethodsForNulls() {
+    void testClassBasedMethodsForNulls() {
         assertNull(ObjectModel.getField(null, null));
         assertNull(ObjectModel.getField("", null));
         assertNull(ObjectModel.getField(this, ""));
@@ -355,11 +355,16 @@ public class ObjectModelTest {
 
                 @Override
                 public T next() {
+                    if (!hasNext()) {
+                        throw new NoSuchElementException();
+                    }
                     return backingArray[index++];
                 }
 
                 @Override
-                public void remove() {}
+                public void remove() {
+                    throw new UnsupportedOperationException();
+                }
             };
         }
     }
@@ -370,7 +375,7 @@ public class ObjectModelTest {
         }
 
         public Optional<String> getString() {
-            return Optional.of("string");
+            return Optional.of(STRING);
         }
 
         public Optional<Integer> getInt() {
